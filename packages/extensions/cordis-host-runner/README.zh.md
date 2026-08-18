@@ -31,6 +31,8 @@
 
 vm 沙箱隔离全局变量，但不是安全边界：Node 全局变量不存在，或重定向到 Cordis 服务（`ctx.fs`、`ctx.web`、`ctx.bash` 以及定时器 helper），host 半收到的是不含框架内部机制的 façade，但它声明的服务仍会触达存活运行时。应当像对待 bash 访问一样对待动态包，参见[自引用工具集 Agent Note](../../../.agents/notes/implemented/feature/2026-07-08-self-referential-cordis-toolset.md)。
 
+注入服务方法返回的被拒绝宿主 Promise 对正在 await 的 host 半仍是拒绝；未等待的调用会被记录日志，不会变成导致进程退出的 `unhandledRejection`。
+
 ## 配置
 
 | 字段 | 默认值 | 含义 |

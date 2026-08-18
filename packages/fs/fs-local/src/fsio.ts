@@ -136,15 +136,27 @@ export interface LocalDirEntry {
 }
 
 /**
+ * Reject a missing, non-string, empty, or whitespace-only path as `FS_NOT_FOUND`.
+ * Dynamic plugins and other untyped callers can pass `undefined`; that must not become `TypeError`.
+ * @param path - the caller-supplied path; only a non-empty string after trim is accepted.
+ * @returns Assertion that `path` is a non-empty string.
+ */
+export function requireNonEmptyPath(path: unknown): asserts path is string {
+  if (typeof path !== 'string' || path.trim().length === 0) {
+    throw new FsError('file_path must be a non-empty string', 'FS_NOT_FOUND')
+  }
+}
+
+/**
  * Resolve a path to its absolute display path and realpath identity. For a missing target,
  * realpath the nearest existing ancestor and append the missing suffix, preserving identity
  * across symlinked ancestors before and after creation.
  * @param cwd - base directory a relative `path` resolves against.
- * @param path - absolute or relative path; empty/whitespace-only throws `FS_NOT_FOUND`.
+ * @param path - absolute or relative path; a non-string, empty, or whitespace-only value throws `FS_NOT_FOUND`.
  * @returns the absolute display path plus the realpath-derived stable target key.
  */
 export async function resolveLocalTarget(cwd: string, path: string): Promise<LocalTarget> {
-  if (path.trim().length === 0) throw new FsError('file_path must be a non-empty string', 'FS_NOT_FOUND')
+  requireNonEmptyPath(path)
   const displayPath = resolve(cwd, path)
   try {
     // Prefer the file's own realpath (resolves a symlinked file to its target).

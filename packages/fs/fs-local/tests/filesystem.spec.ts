@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { FsVersion } from '@deepseek-ai/dsh-fs'
+import { FsError, FsVersion } from '@deepseek-ai/dsh-fs'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 
 let dir: string
@@ -102,6 +102,15 @@ describe('resolve', () => {
     expect(await fs.readText(target)).toBe('absolute')
   })
 
+  it('rejects undefined, null, and empty path as FsError, never TypeError', async () => {
+    for (const path of [undefined, null, ''] as const) {
+      const err = await fs.resolve(path as never).then(() => undefined, (e: unknown) => e)
+      expect(err).toBeInstanceOf(FsError)
+      expect(err).not.toBeInstanceOf(TypeError)
+      expect(err).toMatchObject({ code: 'FS_NOT_FOUND', message: 'file_path must be a non-empty string' })
+    }
+  })
+
   it('honors a pre-aborted signal', async () => {
     await expect(fs.resolve('a.txt', { signal: AbortSignal.abort() })).rejects.toMatchObject({ code: 'FS_ABORTED' })
   })
@@ -179,6 +188,15 @@ describe('lstat', () => {
       await expect(fs.lstat('   ')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
     } finally {
       await rm(other, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects undefined, null, and empty path as FsError, never TypeError', async () => {
+    for (const path of [undefined, null, ''] as const) {
+      const err = await fs.lstat(path as never).then(() => undefined, (e: unknown) => e)
+      expect(err).toBeInstanceOf(FsError)
+      expect(err).not.toBeInstanceOf(TypeError)
+      expect(err).toMatchObject({ code: 'FS_NOT_FOUND', message: 'file_path must be a non-empty string' })
     }
   })
 })

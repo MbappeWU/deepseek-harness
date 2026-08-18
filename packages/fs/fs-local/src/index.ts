@@ -30,6 +30,7 @@ import {
   readTextForDiff,
   readWholeBytes,
   readWholeText,
+  requireNonEmptyPath,
   resolveLocalTarget,
   restoreLineEndings,
   streamWholeText,
@@ -133,7 +134,7 @@ export class LocalFileSystem extends FileSystem {
 
   override async lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined> {
     if (signal?.aborted) throw new FsError('lstat aborted', 'FS_ABORTED')
-    if (path.trim().length === 0) throw new FsError('file_path must be a non-empty string', 'FS_NOT_FOUND')
+    requireNonEmptyPath(path)
     const info = await probeNoFollow(resolve(opts?.cwd ?? this.config.cwd, path))
     if (signal?.aborted) throw new FsError('lstat aborted', 'FS_ABORTED')
     if (!info) return undefined

@@ -18,6 +18,7 @@ import {
   readForEdit,
   readTextForDiff,
   readWholeText,
+  requireNonEmptyPath,
   resolveLocalTarget,
   restoreLineEndings,
   streamWholeText,
@@ -91,6 +92,17 @@ describe('resolveLocalTarget', () => {
 
   it('rejects a blank path', async () => {
     await expect(resolveLocalTarget(dir, '   ')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
+  })
+
+  it('rejects undefined, null, and empty path as FsError, never TypeError', async () => {
+    for (const path of [undefined, null, ''] as const) {
+      expect(() => requireNonEmptyPath(path)).toThrow(FsError)
+      expect(() => requireNonEmptyPath(path)).not.toThrow(TypeError)
+      const err = await resolveLocalTarget(dir, path as never).then(() => undefined, (e: unknown) => e)
+      expect(err).toBeInstanceOf(FsError)
+      expect(err).not.toBeInstanceOf(TypeError)
+      expect(err).toMatchObject({ code: 'FS_NOT_FOUND', message: 'file_path must be a non-empty string' })
+    }
   })
 
   it('rejects a path whose ancestor is a file with a structured FsError (ENOTDIR)', async () => {

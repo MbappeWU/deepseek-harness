@@ -689,7 +689,17 @@ function guardedService(service: object, name: string, reportFailure: (error: Er
       if (typeof value !== 'function') return denyContext(value, name, reportFailure)
       return (...args: unknown[]): unknown => {
         const result = Reflect.apply(value, target, args) as unknown
-        if (result instanceof Promise) return result.then(v => denyContext(v, name, reportFailure))
+        if (result instanceof Promise) {
+          const guarded = result.then(v => denyContext(v, name, reportFailure))
+          // Awaiters still observe `guarded`. This handler only marks the same
+          // rejection handled so a fire-and-forget plugin call cannot trip the
+          // process-wide fail-loud unhandledRejection hook after boot.
+          void guarded.catch((error: unknown) => {
+            const message = error instanceof Error ? error.stack ?? error.message : String(error)
+            console.error(`[cordis-host-runner] injected service "${name}" rejected: ${message}`)
+          })
+          return guarded
+        }
         return denyContext(result, name, reportFailure)
       }
     },

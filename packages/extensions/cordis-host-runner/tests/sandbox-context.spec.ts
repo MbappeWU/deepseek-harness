@@ -125,6 +125,54 @@ describe('sandbox context façade — escape surface is closed', () => {
     expect(text(result)).toBe('host-fetched')
   })
 
+  it('an awaited injected-service rejection still rejects the host half', async () => {
+    const harness = await setup()
+    harness.ctx.plugin({
+      name: 'host-reject-svc',
+      apply(c) {
+        c.provide('hostReject', { fail: async () => { throw new TypeError('boom') } })
+      },
+    })
+    await expect(mount(harness, `
+      return {
+        name: 'await-reject',
+        inject: ['hostReject'],
+        async apply(ctx) {
+          await ctx.hostReject.fail()
+        },
+      }
+    `)).rejects.toThrow('boom')
+  })
+
+  it('an unawaited injected-service rejection is not an unhandledRejection', async () => {
+    const harness = await setup()
+    harness.ctx.plugin({
+      name: 'host-reject-svc',
+      apply(c) {
+        c.provide('hostReject', { fail: async () => { throw new TypeError('boom') } })
+      },
+    })
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason) }
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      await mount(harness, `
+        return {
+          name: 'fire-forget',
+          inject: ['hostReject'],
+          apply(ctx) {
+            ctx.hostReject.fail()
+          },
+        }
+      `)
+      await new Promise<void>(resolve => setImmediate(resolve))
+      await new Promise<void>(resolve => setImmediate(resolve))
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
   it('reads a symbol property as undefined and answers the `in` operator without throwing', async () => {
     const harness = await setup()
     await expect(mount(harness, `
