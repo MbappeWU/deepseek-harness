@@ -123,6 +123,31 @@ describe('translate: tool calls', () => {
     ])
   })
 
+  it('keeps the first non-empty id and name when later fragments send empty strings', async () => {
+    // Live official / LiteLLM shape (discussion #2725): first delta carries
+    // id+name; every later delta repeats id:"" and name:"" while arguments accumulate.
+    const chunks = await collect(translate(feed(
+      firstChunk,
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_3153fbfaa81f46428e234cbf', type: 'function', function: { name: 'bash', arguments: '' } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: '', function: { name: '', arguments: '{' } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: '', function: { name: '', arguments: '"command": "pwd"}' } }] } }] },
+      { choices: [{ delta: { content: '' }, finish_reason: 'tool_calls' }] },
+      DONE,
+    )))
+    expect(chunks).toEqual([
+      { type: 'block-start', index: 0, blockType: 'tool-call' },
+      { type: 'tool-call-delta', index: 0, id: 'call_3153fbfaa81f46428e234cbf', name: 'bash', argumentsDelta: '' },
+      { type: 'tool-call-delta', index: 0, id: 'call_3153fbfaa81f46428e234cbf', name: 'bash', argumentsDelta: '{' },
+      { type: 'tool-call-delta', index: 0, id: 'call_3153fbfaa81f46428e234cbf', name: 'bash', argumentsDelta: '"command": "pwd"}' },
+      {
+        type: 'block-end',
+        index: 0,
+        block: { type: 'tool-call', id: 'call_3153fbfaa81f46428e234cbf', name: 'bash', arguments: '{"command": "pwd"}' },
+      },
+      { type: 'finish', reason: { kind: 'tool-calls' } },
+    ])
+  })
+
   it('disambiguates parallel tool calls by wire index', async () => {
     const chunks = await collect(translate(feed(
       firstChunk,

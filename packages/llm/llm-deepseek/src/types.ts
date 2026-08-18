@@ -119,11 +119,18 @@ export interface WireDelta {
 export interface WireToolCallDelta {
   /** Disambiguates parallel tool calls; stable across a call's deltas. */
   index: number
-  /** Present on the first delta of each call only. */
+  /**
+   * Present on the first delta of each call only. Later fragments from the
+   * official API and some OpenAI-compatible gateways repeat this key as `""`;
+   * the SSE translator treats empty as absent.
+   */
   id?: string
   type?: 'function'
   function?: {
-    /** Present on the first delta of each call only. */
+    /**
+     * Present on the first delta of each call only. Later fragments may
+     * repeat this key as `""`; the SSE translator treats empty as absent.
+     */
     name?: string
     /** Argument JSON fragment (concatenate across deltas). */
     arguments?: string
